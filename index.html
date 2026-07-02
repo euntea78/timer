@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MONGTIME — 일어날 시간 타이머</title>
+<style>
+  :root{
+    --bg-1:#0f1220;
+    --bg-2:#1a1e33;
+    --accent:#7dd8c6;
+    --accent-2:#f2a65a;
+    --text:#eef1f8;
+    --text-dim:#8b91a8;
+    --ring-track:#2a2f4a;
+    --danger:#ff6b6b;
+    --dog-body:#f4c98b;
+    --dog-ear:#c9812f;
+    --dog-snout:#fdeedd;
+    --dog-dark:#3a2a18;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    font-family:"Pretendard","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:
+      linear-gradient(rgba(10,12,22,0.72), rgba(10,12,22,0.85)),
+      url('dog.jpg') center / cover no-repeat fixed;
+    color:var(--text);
+    overflow:hidden;
+  }
+  .card{
+    width:min(420px, 92vw);
+    padding:40px 32px 36px;
+    border-radius:28px;
+    background:rgba(255,255,255,0.03);
+    border:1px solid rgba(255,255,255,0.07);
+    box-shadow:0 20px 60px rgba(0,0,0,0.45);
+    backdrop-filter:blur(12px);
+    text-align:center;
+    position:relative;
+  }
+  .top-logo{
+    display:block;
+    max-width:360px;
+    width:100%;
+    height:auto;
+    margin:0 auto 24px;
+    padding:20px 24px;
+    border-radius:18px;
+    background:#fff;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    font-size:13px;
+    letter-spacing:3px;
+    color:var(--text-dim);
+    margin-bottom:4px;
+    text-transform:uppercase;
+  }
+  .brand .dog-logo{ transform:none; flex-shrink:0; }
+  h1{
+    font-size:20px;
+    font-weight:600;
+    margin:0 0 28px;
+    color:var(--text);
+  }
+  .ring-wrap{
+    position:relative;
+    width:280px;
+    height:280px;
+    margin:0 auto 28px;
+  }
+  .ring-wrap svg{ transform:rotate(-90deg); }
+  circle.track{
+    fill:none;
+    stroke:var(--ring-track);
+    stroke-width:12;
+  }
+  circle.progress{
+    fill:none;
+    stroke:url(#grad);
+    stroke-width:12;
+    stroke-linecap:round;
+    transition:stroke-dashoffset 0.25s linear;
+  }
+  .time-display{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+  .time{
+    font-size:56px;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:1px;
+  }
+  .status{
+    margin-top:6px;
+    font-size:13px;
+    color:var(--text-dim);
+    min-height:18px;
+  }
+  .controls{
+    display:flex;
+    gap:12px;
+    justify-content:center;
+    margin-bottom:22px;
+  }
+  button{
+    border:none;
+    outline:none;
+    cursor:pointer;
+    font-family:inherit;
+    font-weight:600;
+    border-radius:14px;
+    transition:transform 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+  }
+  button:active{ transform:scale(0.96); }
+  .btn-primary{
+    background:linear-gradient(135deg, var(--accent), #4fb8a3);
+    color:#0b1320;
+    padding:14px 32px;
+    font-size:15px;
+  }
+  .btn-secondary{
+    background:rgba(255,255,255,0.06);
+    color:var(--text);
+    padding:14px 20px;
+    font-size:15px;
+    border:1px solid rgba(255,255,255,0.1);
+  }
+  .btn-secondary:hover{ background:rgba(255,255,255,0.1); }
+  .presets{
+    display:flex;
+    gap:8px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .preset{
+    padding:8px 14px;
+    font-size:13px;
+    border-radius:999px;
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.12);
+    color:var(--text-dim);
+  }
+  .preset.active{
+    background:rgba(125,216,198,0.15);
+    border-color:var(--accent);
+    color:var(--accent);
+  }
+  .preset:hover{ color:var(--text); }
+
+  .card.alerting{
+    animation:pulseBorder 1s ease-in-out infinite;
+  }
+  @keyframes pulseBorder{
+    0%,100%{ box-shadow:0 20px 60px rgba(0,0,0,0.45), 0 0 0 0 rgba(255,107,107,0.5); }
+    50%{ box-shadow:0 20px 60px rgba(0,0,0,0.45), 0 0 0 14px rgba(255,107,107,0); }
+  }
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(10,12,20,0.92);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    z-index:10;
+    text-align:center;
+    padding:24px;
+  }
+  .overlay.show{ display:flex; }
+  .overlay .dog-mascot{
+    margin-bottom:10px;
+    animation:bounce 1.2s ease-in-out infinite;
+  }
+  @keyframes bounce{
+    0%,100%{ transform:translateY(0); }
+    50%{ transform:translateY(-14px); }
+  }
+  .dog-mascot .tail{
+    transform-box:fill-box;
+    transform-origin:0% 50%;
+    animation:wag 0.4s ease-in-out infinite alternate;
+  }
+  @keyframes wag{
+    from{ transform:rotate(-10deg); }
+    to{ transform:rotate(16deg); }
+  }
+  .overlay h2{
+    font-size:26px;
+    margin:0 0 10px;
+    color:var(--text);
+  }
+  .overlay p{
+    color:var(--text-dim);
+    margin:0 0 28px;
+    font-size:14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="card" id="card">
+  <img src="logo.png" alt="로고" class="top-logo">
+  <div class="brand">
+    <svg class="dog-logo" viewBox="0 0 60 60" width="26" height="26" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="14" cy="17" rx="9" ry="13" fill="var(--dog-ear)" transform="rotate(-20 14 17)"/>
+      <ellipse cx="46" cy="17" rx="9" ry="13" fill="var(--dog-ear)" transform="rotate(20 46 17)"/>
+      <circle cx="30" cy="31" r="20" fill="var(--dog-body)"/>
+      <circle cx="22" cy="29" r="2.6" fill="var(--dog-dark)"/>
+      <circle cx="38" cy="29" r="2.6" fill="var(--dog-dark)"/>
+      <ellipse cx="30" cy="38" rx="7" ry="5" fill="var(--dog-snout)"/>
+      <circle cx="30" cy="36" r="2.2" fill="var(--dog-dark)"/>
+    </svg>
+    <span>MONGTIME</span>
+  </div>
+  <h1>집중 끝, 일어날 시간!</h1>
+
+  <div class="ring-wrap">
+    <svg width="280" height="280" viewBox="0 0 280 280">
+      <defs>
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#7dd8c6"/>
+          <stop offset="100%" stop-color="#f2a65a"/>
+        </linearGradient>
+      </defs>
+      <circle class="track" cx="140" cy="140" r="126"/>
+      <circle class="progress" id="progressCircle" cx="140" cy="140" r="126"/>
+    </svg>
+    <div class="time-display">
+      <div class="time" id="timeText">50:00</div>
+      <div class="status" id="statusText">집중 준비 완료</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-primary" id="startBtn">시작</button>
+    <button class="btn-secondary" id="resetBtn">리셋</button>
+  </div>
+
+  <div class="presets" id="presets">
+    <button class="preset" data-min="25">25분</button>
+    <button class="preset active" data-min="50">50분</button>
+    <button class="preset" data-min="60">60분</button>
+    <button class="preset" data-min="90">90분</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="dog-mascot">
+    <svg viewBox="0 0 200 220" width="150" height="165" xmlns="http://www.w3.org/2000/svg">
+      <g class="tail">
+        <path d="M148 128 Q188 108 180 68 Q172 100 144 116 Z" fill="var(--dog-ear)"/>
+      </g>
+      <ellipse cx="78" cy="196" rx="17" ry="12" fill="var(--dog-body)"/>
+      <ellipse cx="122" cy="196" rx="17" ry="12" fill="var(--dog-body)"/>
+      <ellipse cx="100" cy="155" rx="48" ry="42" fill="var(--dog-body)"/>
+      <path d="M65 150 Q49 110 61 78 Q73 82 71 118 Q79 140 72 158 Z" fill="var(--dog-body)"/>
+      <path d="M135 150 Q151 110 139 78 Q127 82 129 118 Q121 140 128 158 Z" fill="var(--dog-body)"/>
+      <ellipse cx="60" cy="76" rx="10" ry="8" fill="var(--dog-body)"/>
+      <ellipse cx="140" cy="76" rx="10" ry="8" fill="var(--dog-body)"/>
+      <rect x="72" y="118" width="56" height="10" rx="5" fill="var(--accent)"/>
+      <circle cx="100" cy="132" r="5" fill="var(--accent-2)"/>
+      <circle cx="100" cy="95" r="46" fill="var(--dog-body)"/>
+      <ellipse cx="62" cy="80" rx="16" ry="26" fill="var(--dog-ear)" transform="rotate(-25 62 80)"/>
+      <ellipse cx="138" cy="80" rx="16" ry="26" fill="var(--dog-ear)" transform="rotate(25 138 80)"/>
+      <ellipse cx="72" cy="105" rx="8" ry="5" fill="var(--accent-2)" opacity="0.35"/>
+      <ellipse cx="128" cy="105" rx="8" ry="5" fill="var(--accent-2)" opacity="0.35"/>
+      <path d="M78 88 Q85 78 92 88" stroke="var(--dog-dark)" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M108 88 Q115 78 122 88" stroke="var(--dog-dark)" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <ellipse cx="100" cy="112" rx="20" ry="15" fill="var(--dog-snout)"/>
+      <ellipse cx="100" cy="104" rx="6" ry="4.5" fill="var(--dog-dark)"/>
+      <path d="M88 116 Q100 126 112 116" stroke="var(--dog-dark)" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="100" cy="126" rx="7" ry="10" fill="#f28b9d"/>
+    </svg>
+  </div>
+  <h2>멍멍! 일어나세요!</h2>
+  <p>50분 집중했어요. 잠깐 일어나서 스트레칭 하고 오세요.</p>
+  <button class="btn-primary" id="dismissBtn">확인, 일어날게요</button>
+</div>
+
+<script>
+  const CIRC = 2 * Math.PI * 126;
+  const progressCircle = document.getElementById('progressCircle');
+  progressCircle.style.strokeDasharray = CIRC;
+  progressCircle.style.strokeDashoffset = 0;
+
+  const timeText = document.getElementById('timeText');
+  const statusText = document.getElementById('statusText');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const card = document.getElementById('card');
+  const overlay = document.getElementById('overlay');
+  const dismissBtn = document.getElementById('dismissBtn');
+  const presetsWrap = document.getElementById('presets');
+
+  let totalSeconds = 50 * 60;
+  let remaining = totalSeconds;
+  let timerId = null;
+  let running = false;
+
+  function formatTime(s){
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+  }
+
+  function updateDisplay(){
+    timeText.textContent = formatTime(remaining);
+    const ratio = remaining / totalSeconds;
+    progressCircle.style.strokeDashoffset = CIRC * (1 - ratio);
+    document.title = (running ? formatTime(remaining) + ' · ' : '') + 'MONGTIME';
+  }
+
+  function tick(){
+    if(remaining <= 0){
+      finishTimer();
+      return;
+    }
+    remaining--;
+    updateDisplay();
+  }
+
+  function startTimer(){
+    if(running) return;
+    running = true;
+    startBtn.textContent = '일시정지';
+    statusText.textContent = '집중 중...';
+    timerId = setInterval(tick, 1000);
+  }
+
+  function pauseTimer(){
+    running = false;
+    startBtn.textContent = '계속';
+    statusText.textContent = '일시정지';
+    clearInterval(timerId);
+  }
+
+  function resetTimer(){
+    clearInterval(timerId);
+    running = false;
+    remaining = totalSeconds;
+    startBtn.textContent = '시작';
+    statusText.textContent = '집중 준비 완료';
+    card.classList.remove('alerting');
+    updateDisplay();
+  }
+
+  function finishTimer(){
+    clearInterval(timerId);
+    running = false;
+    remaining = 0;
+    updateDisplay();
+    startBtn.textContent = '시작';
+    statusText.textContent = '완료!';
+    card.classList.add('alerting');
+    overlay.classList.add('show');
+    playAlarm();
+    notifyUser();
+  }
+
+  startBtn.addEventListener('click', () => {
+    if(running){ pauseTimer(); } else { startTimer(); }
+  });
+
+  resetBtn.addEventListener('click', resetTimer);
+
+  dismissBtn.addEventListener('click', () => {
+    overlay.classList.remove('show');
+    card.classList.remove('alerting');
+    stopAlarm();
+    resetTimer();
+  });
+
+  presetsWrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset');
+    if(!btn) return;
+    document.querySelectorAll('.preset').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const minutes = parseInt(btn.dataset.min, 10);
+    totalSeconds = minutes * 60;
+    resetTimer();
+  });
+
+  let audioCtx = null;
+  let alarmInterval = null;
+
+  function playBeep(){
+    try{
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.4);
+    }catch(e){}
+  }
+
+  function playAlarm(){
+    playBeep();
+    alarmInterval = setInterval(playBeep, 900);
+  }
+
+  function stopAlarm(){
+    clearInterval(alarmInterval);
+  }
+
+  function notifyUser(){
+    if(!('Notification' in window)) return;
+    if(Notification.permission === 'granted'){
+      new Notification('멍멍! 일어날 시간이에요 🐶', { body: '50분 집중 완료 — 잠깐 스트레칭 하고 오세요.' });
+    } else if(Notification.permission !== 'denied'){
+      Notification.requestPermission();
+    }
+  }
+
+  if('Notification' in window && Notification.permission === 'default'){
+    Notification.requestPermission();
+  }
+
+  updateDisplay();
+</script>
+
+</body>
+</html>
